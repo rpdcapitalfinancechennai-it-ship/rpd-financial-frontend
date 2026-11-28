@@ -38,6 +38,37 @@ export default function Report() {
     setCurrentPage(page);
   };
 
+  const [certTarget, setCertTarget] = useState(null);
+  const [certForm, setCertForm] = useState({ closureDate: "", closureAmount: "", address: "" });
+  const [certSubmitting, setCertSubmitting] = useState(false);
+
+  const openNoDueCertificateForm = (fdId) => {
+    setCertTarget(fdId);
+    setCertForm({ closureDate: "", closureAmount: "", address: "" });
+  };
+
+  const closeNoDueCertificateForm = () => {
+    setCertTarget(null);
+  };
+
+  const submitNoDueCertificate = async (e) => {
+    e.preventDefault();
+    if (!certForm.closureDate || !certForm.closureAmount) {
+      return alert("Closure Date and Closure Amount are required");
+    }
+
+    setCertSubmitting(true);
+    try {
+      await axios.post(`${API}/fd/${certTarget}/no-due-certificate`, certForm);
+      window.open(`${API}/fd/${certTarget}/no-due-certificate/pdf`, "_blank");
+      closeNoDueCertificateForm();
+    } catch (err) {
+      alert("Failed to generate No Due Certificate: " + (err.response?.data?.error || err.message));
+    } finally {
+      setCertSubmitting(false);
+    }
+  };
+
   return (
     <div className="container extra-form-container">
       <h2>Report</h2>
@@ -120,6 +151,15 @@ export default function Report() {
                       >
                         <i className="bi bi-download fs-5 me-1"></i>
                       </button>
+                      {type === "FD" && (
+                        <button
+                          className="btn btn-success"
+                          onClick={() => openNoDueCertificateForm(item._id)}
+                          style={{ marginTop: 0, marginLeft: "8px", fontSize: "13px" }}
+                        >
+                          No Due Certificate
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -145,6 +185,75 @@ export default function Report() {
           <p>No records found</p>
         )}
       </div>
+
+      {certTarget && (
+        <div
+          style={{
+            position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: "rgba(0,0,0,0.4)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 1000,
+          }}
+        >
+          <form
+            onSubmit={submitNoDueCertificate}
+            style={{
+              backgroundColor: "#fff", padding: "25px", borderRadius: "8px",
+              width: "100%", maxWidth: "400px", boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>FD No Due Certificate</h3>
+
+            <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
+              <span>Closure Date <span style={{ color: "red" }}>*</span></span>
+              <input
+                type="date"
+                value={certForm.closureDate}
+                onChange={e => setCertForm({ ...certForm, closureDate: e.target.value })}
+                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
+                required
+              />
+            </label>
+
+            <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
+              <span>Closure / Maturity Amount (₹) <span style={{ color: "red" }}>*</span></span>
+              <input
+                type="number"
+                value={certForm.closureAmount}
+                onChange={e => setCertForm({ ...certForm, closureAmount: e.target.value })}
+                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
+                required
+              />
+            </label>
+
+            <label style={{ display: "flex", flexDirection: "column", marginBottom: "20px" }}>
+              Depositor Address
+              <input
+                type="text"
+                value={certForm.address}
+                onChange={e => setCertForm({ ...certForm, address: e.target.value })}
+                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
+              />
+            </label>
+
+            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+              <button type="button" onClick={closeNoDueCertificateForm} style={{ padding: "8px 16px" }}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={certSubmitting}
+                style={{
+                  backgroundColor: "#4a90e2", color: "#fff", border: "none",
+                  borderRadius: "5px", padding: "8px 16px", cursor: "pointer",
+                }}
+              >
+                {certSubmitting ? "Generating..." : "Generate"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
