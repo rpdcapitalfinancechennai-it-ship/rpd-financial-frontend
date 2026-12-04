@@ -32,7 +32,7 @@ export default function Login() {
 
 
   return (
-    <div>
+    <div className="container extra-form-container">
       <h2>Login</h2>
       <form onSubmit={handleSubmit}>
         <input name="email" type="email" placeholder="Email" onChange={handleChange} required />

@@ -190,7 +190,6 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 2rem;
-  height: 298px;
 }
 
 .service-card {
@@ -335,6 +334,17 @@ body {
   font-size: 1rem;
 }
 
+.contact-card p a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contact-card p a:hover {
+  color: var(--gold-dark);
+  text-decoration: underline;
+}
+
 .contact-form-container {
   display: flex;
   align-items: start;
@@ -404,7 +414,7 @@ body {
 
 /* Footer - Dark Gold/Copper Theme */
 .footer {
-  /* background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); */
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
   color: #d4af37; /* Dark gold - main text */
   padding: 2rem 0 2rem;
   position: relative;
@@ -417,7 +427,7 @@ body {
   left: 0;
   right: 0;
   height: 4px;
-  /* background: linear-gradient(90deg, #FCD34D, #D97706, #F59E0B); */
+  background: linear-gradient(90deg, #FCD34D, #D97706, #F59E0B);
 }
 
 .footer-content {
@@ -446,8 +456,8 @@ body {
 
 .footer-contact p {
   color: #d4af37 !important; /* Dark gold */
-  margin-bottom: 0.75rem;
-  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
   line-height: 1.6;
 }
 
@@ -459,6 +469,7 @@ body {
 
 .footer-contact a:hover {
   color: #fbbf24 !important; /* Lighter gold */
+  text-decoration: underline;
 }
 
 .footer-column h4 {
@@ -597,20 +608,6 @@ body {
 
 .footer-contact {
   margin-top: 1rem;
-}
-
-.footer-contact p {
-  margin-bottom: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.footer-contact a {
-  color: var(--gold);
-  text-decoration: none;
-}
-
-.footer-contact a:hover {
-  text-decoration: underline;
 }
 
 /* Fix Contact Section Mobile Collapse */

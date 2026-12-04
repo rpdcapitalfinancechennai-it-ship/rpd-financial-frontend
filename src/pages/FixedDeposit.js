@@ -160,7 +160,7 @@ export default function FixedDeposit() {
             </>
           )}
 
-        <div>
+        <div style={{gridColumn:'1 / -1'}}>
           <button type='submit'>Create FD</button>
           <button type='button' onClick={download} style={{marginLeft:'10px'}}>Download Receipt</button>
           {created && <span style={{marginLeft:'10px'}}>Created: {created.receiptNo}</span>}

@@ -104,7 +104,7 @@ export default function Loan() {
             </label>
           ))}
 
-        <div>
+        <div style={{gridColumn:'1 / -1'}}>
           <button type="submit">Create Loan</button>
           <button type="button" onClick={download} style={{marginLeft:'10px'}}>Download Receipt</button>
           {created && <span style={{marginLeft:'10px'}}>Receipt: {created.receiptNo} | Loan No: {created.loanNo}</span>}

@@ -39,28 +39,32 @@ export default function Report() {
   };
 
   const [certTarget, setCertTarget] = useState(null);
+  const [certType, setCertType] = useState(null); // "FD" or "LOAN"
   const [certForm, setCertForm] = useState({ closureDate: "", closureAmount: "", address: "" });
   const [certSubmitting, setCertSubmitting] = useState(false);
 
-  const openNoDueCertificateForm = (fdId) => {
-    setCertTarget(fdId);
+  const openNoDueCertificateForm = (id, forType) => {
+    setCertTarget(id);
+    setCertType(forType);
     setCertForm({ closureDate: "", closureAmount: "", address: "" });
   };
 
   const closeNoDueCertificateForm = () => {
     setCertTarget(null);
+    setCertType(null);
   };
 
   const submitNoDueCertificate = async (e) => {
     e.preventDefault();
     if (!certForm.closureDate || !certForm.closureAmount) {
-      return alert("Closure Date and Closure Amount are required");
+      return alert("Closure Date and Closure/Paid Amount are required");
     }
 
+    const typePath = certType.toLowerCase();
     setCertSubmitting(true);
     try {
-      await axios.post(`${API}/fd/${certTarget}/no-due-certificate`, certForm);
-      window.open(`${API}/fd/${certTarget}/no-due-certificate/pdf`, "_blank");
+      await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
+      window.open(`${API}/${typePath}/${certTarget}/no-due-certificate/pdf`, "_blank");
       closeNoDueCertificateForm();
     } catch (err) {
       alert("Failed to generate No Due Certificate: " + (err.response?.data?.error || err.message));
@@ -77,7 +81,7 @@ export default function Report() {
   className="form-row"
   style={{
     display: "grid",
-    gridTemplateColumns: "repeat(4, 1fr)",
+    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
     gap: "15px",
     maxWidth: "800px",
     marginBottom: "20px",
@@ -128,6 +132,7 @@ export default function Report() {
       <div className="report-table">
         {currentData.length > 0 ? (
           <>
+            <div className="table-wrapper">
             <table>
               <thead>
                 <tr>
@@ -151,10 +156,10 @@ export default function Report() {
                       >
                         <i className="bi bi-download fs-5 me-1"></i>
                       </button>
-                      {type === "FD" && (
+                      {(type === "FD" || type === "LOAN") && (
                         <button
                           className="btn btn-success"
-                          onClick={() => openNoDueCertificateForm(item._id)}
+                          onClick={() => openNoDueCertificateForm(item._id, type)}
                           style={{ marginTop: 0, marginLeft: "8px", fontSize: "13px" }}
                         >
                           No Due Certificate
@@ -165,6 +170,7 @@ export default function Report() {
                 ))}
               </tbody>
             </table>
+            </div>
 
             {/* Pagination Buttons */}
             <div className="pagination" style={{ marginTop: "15px", textAlign: "center" }}>
@@ -202,10 +208,10 @@ export default function Report() {
               width: "100%", maxWidth: "400px", boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
             }}
           >
-            <h3 style={{ marginTop: 0 }}>FD No Due Certificate</h3>
+            <h3 style={{ marginTop: 0 }}>{certType === "LOAN" ? "Loan" : "FD"} No Due Certificate</h3>
 
             <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
-              <span>Closure Date <span style={{ color: "red" }}>*</span></span>
+              <span>{certType === "LOAN" ? "Settlement Date" : "Closure Date"} <span style={{ color: "red" }}>*</span></span>
               <input
                 type="date"
                 value={certForm.closureDate}
@@ -216,7 +222,7 @@ export default function Report() {
             </label>
 
             <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
-              <span>Closure / Maturity Amount (₹) <span style={{ color: "red" }}>*</span></span>
+              <span>{certType === "LOAN" ? "Total Amount Paid (₹)" : "Closure / Maturity Amount (₹)"} <span style={{ color: "red" }}>*</span></span>
               <input
                 type="number"
                 value={certForm.closureAmount}
@@ -227,7 +233,7 @@ export default function Report() {
             </label>
 
             <label style={{ display: "flex", flexDirection: "column", marginBottom: "20px" }}>
-              Depositor Address
+              {certType === "LOAN" ? "Customer Address" : "Depositor Address"}
               <input
                 type="text"
                 value={certForm.address}

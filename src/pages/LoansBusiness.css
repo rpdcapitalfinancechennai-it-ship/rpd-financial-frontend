@@ -232,11 +232,10 @@
   border-color: var(--glass-border);
 }
 
-/* .loan-type-card.highlight,
-.modern-loan-card:nth-child(2) {
+.loan-type-card.highlight {
   border: 2px solid var(--card-color);
   box-shadow: 0 0 0 1px var(--card-color);
-} */
+}
 
 /* HEADER */
 .loan-type-header,

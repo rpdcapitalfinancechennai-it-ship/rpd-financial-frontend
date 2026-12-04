@@ -26,7 +26,7 @@ export default function Register() {
   };
 
   return (
-    <div>
+    <div className="container extra-form-container">
       <h2>Register</h2>
       <form onSubmit={handleSubmit}>
         <input name="name" placeholder="Name" onChange={handleChange} required />

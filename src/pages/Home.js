@@ -122,7 +122,7 @@ const Home = () => {
       </section>
 
       {/* Contact Section - Updated with RPD Capital Finance Details */}
-      <section className="contact-section">
+      <section className="contact-section" id="contact">
         <div className="container">
           <h2 className="section-title">Get In Touch</h2>
           <div className="contact-grid">
@@ -154,6 +154,7 @@ const Home = () => {
                       type="text"
                       name="name"
                       placeholder="Your Name"
+                      aria-label="Your Name"
                       required
                     />
                   </div>
@@ -162,16 +163,18 @@ const Home = () => {
                       type="email"
                       name="email"
                       placeholder="Your Email"
+                      aria-label="Your Email"
                       required
                     />
                     <input
                       type="tel"
                       name="phone"
                       placeholder="Your Phone"
+                      aria-label="Your Phone"
                     />
                   </div>
                   <div className="form-group">
-                    <select name="service" required>
+                    <select name="service" aria-label="Select Service Required" required>
                       <option value="">Select Service Required</option>
                       <option value="Loans">Loans</option>
                       <option value="Enterprises">Enterprises</option>
@@ -183,6 +186,7 @@ const Home = () => {
                     <textarea
                       name="message"
                       placeholder="Your Message"
+                      aria-label="Your Message"
                       rows="4"
                       required
                     ></textarea>
@@ -200,7 +204,6 @@ const Home = () => {
             <iframe
               src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d3888.3989371791895!2d80.200328!3d12.946305!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a525d9a2d96cf69%3A0x7f148c8f38a45e2!2sRPD%20Capital%20Finance!5e0!3m2!1sen!2sin!4v1769608108151!5m2!1sen!2sin"
               width="100%"
-              height="450"
               style={{border:0}}
               allowFullScreen=""
               loading="lazy"

@@ -13,7 +13,7 @@
 }
 
 .travel-hero h1 {
-  font-size: 3rem;
+  font-size: clamp(2rem, 6vw, 3rem);
   font-weight: 800;
 }
 
