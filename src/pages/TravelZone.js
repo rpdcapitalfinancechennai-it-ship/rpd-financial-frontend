@@ -31,6 +31,12 @@ export default function TravelZone() {
           Your trusted partner for remarkable journeys. With two decades of experience,
           we craft premium Domestic and International Group Tours tailored for every traveler.
         </p>
+        <a
+          href={`/?service=${encodeURIComponent('Travel Zone')}&message=${encodeURIComponent('Ask about group tour packages.')}#contact`}
+          className="enquire-cta-btn"
+        >
+          Enquire About Tours →
+        </a>
       </section>
 
 

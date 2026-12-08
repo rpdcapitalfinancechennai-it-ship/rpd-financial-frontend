@@ -1,70 +1,119 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import './Home.css';
 import { API } from "../api";
+import useAuthToken from "../hooks/useAuthToken";
+
+const SERVICE_OPTIONS = ["Loans", "Enterprises", "Travel Zone", "Insurance"];
 
 const Home = () => {
+  const token = useAuthToken();
   const services = [
     {
       title: 'Loans',
       path: '/business-loans',
       icon: '🏦',
-      description: 'Empower your financial journey with diverse loan offerings.',
+      description: 'For individuals & businesses needing funds.',
+      cta: 'View loan options',
       color: '#FCD34D'
     },
     {
       title: 'Enterprises',
       path: '/enterprises',
       icon: '🏢',
-      description: 'Trusted wholesale suppliers of essential groceries.',
+      description: 'For retailers & bulk buyers of groceries.',
+      cta: 'Explore wholesale supply',
       color: '#D97706'
     },
     {
       title: 'Insurance',
       path: '/insurance-plan',
       icon: '🛡️',
-      description: 'Vehicle & Health insurance with quick claims.',
+      description: 'For vehicle & health coverage seekers.',
+      cta: 'Check insurance plans',
       color: '#B45309'
     },
     {
       title: 'Travel Zone',
       path: '/travel-zone',
       icon: '✈️',
-      description: 'Premium group tours - Domestic & International.',
+      description: 'For leisure & group travelers.',
+      cta: 'Explore destinations',
       color: '#F59E0B'
     }
   ];
 
-  const handleSubmit = async (e) => {
-  e.preventDefault();
+  const [form, setForm] = useState({ name: '', email: '', phone: '', service: '', message: '' });
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState(null); // null | 'success' | 'error' — feedback banner only
+  const [isSubmitting, setIsSubmitting] = useState(false); // request-in-flight lock, kept separate from status
+  // Reused across retries of the same attempt so a lost response + resubmit
+  // doesn't create a duplicate enquiry server-side; a fresh one is issued
+  // only after an attempt actually succeeds.
+  const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
 
-  const formData = {
-    name: e.target.name.value,
-    email: e.target.email.value,
-    phone: e.target.phone.value,
-    service: e.target.service.value,
-    message: e.target.message.value,
+  // Pre-fill from a service page's enquiry link, e.g. /?service=Loans&message=...#contact
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const service = params.get('service');
+    const message = params.get('message');
+    if ((service && SERVICE_OPTIONS.includes(service)) || message) {
+      setForm(f => ({
+        ...f,
+        service: (service && SERVICE_OPTIONS.includes(service)) ? service : f.service,
+        message: message || f.message,
+      }));
+    }
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm(f => ({ ...f, [name]: value }));
+    setErrors(errs => ({ ...errs, [name]: undefined }));
+    setStatus(null);
   };
 
-  try {
-    const res = await fetch(`${API}/contact`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData),
-    });
+  const validate = () => {
+    const errs = {};
+    if (!form.name.trim()) errs.name = 'Please enter your name';
+    if (!form.email.trim()) errs.email = 'Please enter your email';
+    else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = 'Enter a valid email address';
+    if (!SERVICE_OPTIONS.includes(form.service)) errs.service = 'Please select a service';
+    if (!form.message.trim()) errs.message = 'Please enter a message';
+    return errs;
+  };
 
-    const data = await res.json();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return; // guards against a second submit firing while the first is still in flight
 
-    if (data.success) {
-      alert('Message sent successfully!');
-      e.target.reset();
-    } else {
-      alert('Failed to send message');
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`${API}/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, submissionId }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setStatus('success');
+        setForm({ name: '', email: '', phone: '', service: '', message: '' });
+        setSubmissionId(crypto.randomUUID()); // next enquiry gets its own id
+      } else {
+        setStatus('error');
+      }
+    } catch (error) {
+      setStatus('error');
+    } finally {
+      setIsSubmitting(false);
     }
-  } catch (error) {
-    alert('Server error. Please try again later.');
-  }
-};
+  };
 
 
   return (
@@ -72,7 +121,6 @@ const Home = () => {
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
-          <div className="hero-badge">Trusted by 100+ Customers</div>
           <h1 className="hero-title">
             Your Complete <span className="gradient-text">Financial</span> Partner
           </h1>
@@ -89,10 +137,10 @@ const Home = () => {
               <div className="stat-label">Loans Processed</div>
             </div>
           </div>
-          {/* <div className="hero-buttons">
-            <Link to="/service" className="btn btn-primary">Explore Services</Link>
-            <Link to="/register" className="btn btn-secondary">Get Started Free</Link>
-          </div> */}
+          <div className="hero-buttons">
+            {!token && <a href="#services" className="btn btn-primary">Explore Services</a>}
+            <a href="#contact" className="btn btn-secondary">Contact Us</a>
+          </div>
         </div>
         <div className="hero-image">
           <img src="/images/hero-image.jpg" 
@@ -101,25 +149,29 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Services Section */}
-      <section className="services-section">
-        <div className="container">
-          <h2 className="section-title">Our Premium Services</h2>
-          <div className="services-grid">
-            {services.map((service, index) => (
-              <Link key={index} to={service.path} className="service-card" style={{'--card-color': service.color}}>
-                <div className="service-icon-wrapper">
-                  <div className="service-icon" style={{backgroundColor: `${service.color}20`}}>
-                    <span>{service.icon}</span>
+      {/* Services Section — hidden for signed-in staff: every card below
+          links to a page the reverse guard will bounce them away from */}
+      {!token && (
+        <section className="services-section" id="services">
+          <div className="container">
+            <h2 className="section-title">Our Premium Services</h2>
+            <div className="services-grid">
+              {services.map((service, index) => (
+                <Link key={index} to={service.path} className="service-card" style={{'--card-color': service.color}}>
+                  <div className="service-icon-wrapper">
+                    <div className="service-icon" style={{backgroundColor: `${service.color}20`}}>
+                      <span>{service.icon}</span>
+                    </div>
                   </div>
-                </div>
-                <h3 className="service-title">{service.title}</h3>
-                <p className="service-desc">{service.description}</p>
-              </Link>
-            ))}
+                  <h3 className="service-title">{service.title}</h3>
+                  <p className="service-desc">{service.description}</p>
+                  <span className="service-cta">{service.cta} →</span>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Contact Section - Updated with RPD Capital Finance Details */}
       <section className="contact-section" id="contact">
@@ -148,52 +200,91 @@ const Home = () => {
               </div>
             </div>
             <div className="contact-form-container">
-             <form className="contact-form" onSubmit={handleSubmit}>
+             <form className="contact-form" onSubmit={handleSubmit} noValidate>
                   <div className="form-group">
+                    <label htmlFor="contact-name">Your Name</label>
                     <input
+                      id="contact-name"
                       type="text"
                       name="name"
-                      placeholder="Your Name"
-                      aria-label="Your Name"
-                      required
+                      value={form.name}
+                      onChange={handleChange}
+                      disabled={isSubmitting}
+                      aria-invalid={!!errors.name}
+                      aria-describedby={errors.name ? "contact-name-error" : undefined}
                     />
+                    {errors.name && <span id="contact-name-error" className="field-error">{errors.name}</span>}
                   </div>
                   <div className="form-row">
-                    <input
-                      type="email"
-                      name="email"
-                      placeholder="Your Email"
-                      aria-label="Your Email"
-                      required
-                    />
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="Your Phone"
-                      aria-label="Your Phone"
-                    />
+                    <div className="form-group">
+                      <label htmlFor="contact-email">Your Email</label>
+                      <input
+                        id="contact-email"
+                        type="email"
+                        name="email"
+                        value={form.email}
+                        onChange={handleChange}
+                        disabled={isSubmitting}
+                        aria-invalid={!!errors.email}
+                        aria-describedby={errors.email ? "contact-email-error" : undefined}
+                      />
+                      {errors.email && <span id="contact-email-error" className="field-error">{errors.email}</span>}
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="contact-phone">Your Phone</label>
+                      <input
+                        id="contact-phone"
+                        type="tel"
+                        name="phone"
+                        value={form.phone}
+                        onChange={handleChange}
+                        disabled={isSubmitting}
+                      />
+                    </div>
                   </div>
                   <div className="form-group">
-                    <select name="service" aria-label="Select Service Required" required>
+                    <label htmlFor="contact-service">Select Service Required</label>
+                    <select
+                      id="contact-service"
+                      name="service"
+                      value={form.service}
+                      onChange={handleChange}
+                      disabled={isSubmitting}
+                      aria-invalid={!!errors.service}
+                      aria-describedby={errors.service ? "contact-service-error" : undefined}
+                    >
                       <option value="">Select Service Required</option>
-                      <option value="Loans">Loans</option>
-                      <option value="Enterprises">Enterprises</option>
-                      <option value="Travel Zone">Travel Zone</option>
-                      <option value="Insurance">Insurance</option>
+                      {SERVICE_OPTIONS.map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
                     </select>
+                    {errors.service && <span id="contact-service-error" className="field-error">{errors.service}</span>}
                   </div>
                   <div className="form-group">
+                    <label htmlFor="contact-message">Your Message</label>
                     <textarea
+                      id="contact-message"
                       name="message"
-                      placeholder="Your Message"
-                      aria-label="Your Message"
+                      value={form.message}
+                      onChange={handleChange}
                       rows="4"
-                      required
+                      disabled={isSubmitting}
+                      aria-invalid={!!errors.message}
+                      aria-describedby={errors.message ? "contact-message-error" : undefined}
                     ></textarea>
+                    {errors.message && <span id="contact-message-error" className="field-error">{errors.message}</span>}
                   </div>
-                  <button type="submit" className="btn btn-primary full-width">
-                    Send Message
+                  <button type="submit" className="btn btn-primary full-width" disabled={isSubmitting}>
+                    {isSubmitting ? 'Sending...' : 'Send Message'}
                   </button>
+                  <div aria-live="polite">
+                    {status === 'success' && (
+                      <p className="form-status success">Thanks — we've received your enquiry and will get back to you soon.</p>
+                    )}
+                    {status === 'error' && (
+                      <p className="form-status error">Something went wrong sending your message. Please try again, or call us directly.</p>
+                    )}
+                  </div>
               </form>
 
             </div>

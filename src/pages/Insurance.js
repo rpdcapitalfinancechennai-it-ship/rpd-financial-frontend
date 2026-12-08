@@ -21,6 +21,13 @@ export default function Insurance() {
             <p className="hero-partners">
               Partnering with leading providers and 50 + insurance partners
             </p>
+
+            <a
+              href={`/?service=Insurance&message=${encodeURIComponent('Enquire about insurance plans.')}#contact`}
+              className="enquire-cta-btn"
+            >
+              Enquire About Insurance →
+            </a>
           </div>
         </div>
       </section>

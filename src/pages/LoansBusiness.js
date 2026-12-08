@@ -99,7 +99,7 @@ const LoansPage = () => {
           Simple loan structures with transparent interest rates and flexible repayment options.
         </p>
         <div className="hero-actions">
-  <a href="/#contact" className="hero-contact-btn">
+  <a href={`/?service=Loans&message=${encodeURIComponent('Enquire about a business loan.')}#contact`} className="hero-contact-btn">
     Know Your Eligibility Contact Us
     <span className="arrow">→</span>
   </a>

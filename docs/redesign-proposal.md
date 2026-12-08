@@ -10,7 +10,7 @@ This proposal restructures RPD Capital Finance's public site and staff workspace
 
 | Area | Current | Proposed | Why |
 | --- | --- | --- | --- |
-| Navigation | Staff tools (Fixed Deposits, Loans, Chits, Reports, Register, Login) mixed into the main menu | Public menu: Loans, Insurance, Travel, Enterprises, Contact. "Staff sign-in" as a small utility link; FD/Loans/Chits/Reports move into the signed-in workspace | Visitors see only what they came for; staff tools stop competing for attention |
+| Navigation | Staff tools (Fixed Deposits, Loans, Chits, Reports, Register, Login) mixed into the main menu | Logged out: public menu only — Loans, Insurance, Travel, Enterprises, Contact, plus a small "Staff sign-in" utility link. Signed in as staff: public menu is replaced by the workspace menu only — Fixed Deposit, Loan, Chit, Report, Logout. The two menus never show together, and a signed-in staff member who directly types a public page's URL (e.g. `/travel-zone`) is redirected back to the workspace rather than being able to view it | Visitors see only what they came for; staff tools stop competing for attention; signed-in staff aren't tempted away from their work by public marketing pages, and can't reach them by URL either |
 | Homepage hero | Two equally-weighted buttons, and the "100+ customers" count shown twice | One primary action (Explore services) plus Contact us as a secondary link; customer count shown once | A single clear next step instead of two competing ones |
 | Service cards | One-line tagline per card | Each card states who it's for and where its link leads | Visitors can self-select the right service before clicking |
 | Enquiry form | Opens blank; placeholder-only labels disappear once typing starts; result shown only via a browser alert | Opens pre-filled from the service link clicked (e.g. "Enquire about a business loan", "Ask about Kerala tours"); visible field labels; errors shown next to the relevant field; success confirmed inline | The customer's choice carries through, and they know what happened without a popup |
@@ -34,7 +34,7 @@ A mockup of all four areas above is here: https://claude.ai/artifact/Tcxq3eeNi8H
 
 ## Implementation plan
 
-1. Navigation — split the header into the public menu and a separate staff sign-in link; no backend changes
+1. Navigation — split the header into the public menu and a separate staff sign-in link; add a reverse route guard so signed-in staff are redirected away from the public pages (`/business-loans`, `/insurance-plan`, `/travel-zone`, `/enterprises`) back to the workspace; no backend changes
 2. Homepage hero and service cards — single primary action, audience-labeled cards
 3. Enquiry form — pre-fill from the service link clicked, visible labels, inline error and success states
 4. Staff forms — apply the shared Customer/Product/Payment layout to the Fixed Deposit, Loan, and Chit pages, plus the post-save receipt state
@@ -42,4 +42,4 @@ A mockup of all four areas above is here: https://claude.ai/artifact/Tcxq3eeNi8H
 
 Out of scope for this round: the underlying data model, staff roles and permissions, and the loan/FD/chit calculation logic — this is a presentation and navigation change only.
 
-**Open question:** the enquiry form's success state assumes the backend returns a clear success/failure result per submission. Today's `/api/contact` endpoint returns only `{success: true/false}` with no field-level detail — confirm whether inline field errors need a backend change, or can stay client-side validation only.
+**Resolved:** field-level errors (required fields, email format) are validated client-side before submit, so no backend change was needed. The existing `/api/contact` `{success: true/false}` response is used only for the post-submit inline success/error banner.

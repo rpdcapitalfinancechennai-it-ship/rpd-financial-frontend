@@ -137,6 +137,19 @@ header nav a.active {
   border-bottom: 2px solid var(--color-accent);
 }
 
+.nav-staff-link {
+  opacity: 0.7;
+  font-size: 0.9em;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-white);
+}
+
+.nav-staff-link:hover {
+  opacity: 1;
+}
+
 /* Hamburger button */
 .nav-toggle {
   display: none;
@@ -355,6 +368,73 @@ span.error {
   margin-top: 3px;
 }
 
+/* --- Staff form sections (Customer / Product / Payment) --- */
+.form-section {
+  grid-column: 1 / -1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: clamp(16px, 3vw, 24px);
+  margin: 0;
+}
+
+.form-section + .form-section {
+  margin-top: 4px;
+}
+
+.form-section legend {
+  padding: 0 6px 0 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--color-secondary);
+}
+
+.form-section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: clamp(14px, 2.5vw, 20px);
+}
+
+/* --- Post-save receipt panel --- */
+.receipt-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: var(--radius-md);
+  padding: clamp(14px, 2.5vw, 20px);
+  margin-bottom: clamp(16px, 3vw, 24px);
+}
+
+.receipt-panel-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.receipt-panel-info span {
+  font-size: var(--fs-xs);
+  color: #166534;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.receipt-panel-info strong {
+  font-size: var(--fs-md);
+  color: #14532D;
+}
+
+.receipt-panel-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.receipt-panel-actions button {
+  margin-top: 0;
+}
+
 /* Mobile form fixes */
 @media (max-width: 480px) {
   form {
@@ -402,6 +482,64 @@ table button {
   font-size: var(--fs-xs);
   margin-top: 0;
   min-height: unset;
+}
+
+.report-applied-filters {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--fs-sm);
+  color: var(--navy);
+}
+
+.actions-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-more-actions {
+  display: none;
+}
+
+.row-actions-menu {
+  display: contents;
+}
+
+@media (max-width: 480px) {
+  .report-table table {
+    min-width: 0;
+  }
+
+  .report-table table th,
+  .report-table table td {
+    white-space: normal;
+  }
+
+  .report-table .col-secondary-id {
+    display: none;
+  }
+
+  .btn-more-actions {
+    display: inline-block;
+    background: var(--color-border);
+    color: var(--navy);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: var(--fs-xs);
+    margin-top: 0;
+    cursor: pointer;
+  }
+
+  .row-actions-menu {
+    display: none;
+    width: 100%;
+  }
+
+  .row-actions-menu.open {
+    display: block;
+  }
 }
 
 /* --- Pagination --- */

@@ -2,15 +2,16 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { API } from "../api";
+import useAuthToken from "../hooks/useAuthToken";
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [msg, setMsg] = useState("");
   const navigate = useNavigate();
+  const token = useAuthToken();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) navigate("/"); //already logged in → Home
-  }, [navigate]);
+    if (token) navigate("/report"); //already validly logged in → workspace
+  }, [token, navigate]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -20,8 +21,9 @@ export default function Login() {
     const res = await axios.post(`${API}/auth/login`, form);
     if (res.data.token) {
       localStorage.setItem("token", res.data.token);
+      window.dispatchEvent(new Event("auth-changed"));
       setMsg("Login successful!");
-      navigate("/");
+      navigate("/report");
     } else {
       setMsg(res.data.message || "Login failed");
     }

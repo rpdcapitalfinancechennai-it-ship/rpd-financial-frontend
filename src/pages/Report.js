@@ -9,6 +9,8 @@ export default function Report() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [appliedFilters, setAppliedFilters] = useState(null);
+  const [openActionsRow, setOpenActionsRow] = useState(null);
   const itemsPerPage = 10;
 
   const fetchReport = async () => {
@@ -19,7 +21,9 @@ export default function Report() {
         params: { type, start, end, t: Date.now() },
       });
       setData(res.data);
+      setAppliedFilters({ type, start, end });
       setCurrentPage(1);
+      setOpenActionsRow(null);
     } catch (err) {
       console.error("Error fetching report:", err.message);
       alert("Failed to fetch report");
@@ -54,6 +58,14 @@ export default function Report() {
     setCertType(null);
   };
 
+  const toggleRowActions = (id) => {
+    setOpenActionsRow((prev) => (prev === id ? null : id));
+  };
+
+  const downloadExistingCertificate = (id, forType) => {
+    window.open(`${API}/${forType.toLowerCase()}/${id}/no-due-certificate/pdf`, "_blank");
+  };
+
   const submitNoDueCertificate = async (e) => {
     e.preventDefault();
     if (!certForm.closureDate || !certForm.closureAmount) {
@@ -63,7 +75,14 @@ export default function Report() {
     const typePath = certType.toLowerCase();
     setCertSubmitting(true);
     try {
-      await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
+      const { data: updated } = await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
+      setData((prev) =>
+        prev.map((item) =>
+          item._id === certTarget
+            ? { ...item, certificateNo: updated.certificateNo, closureDate: updated.closureDate }
+            : item
+        )
+      );
       window.open(`${API}/${typePath}/${certTarget}/no-due-certificate/pdf`, "_blank");
       closeNoDueCertificateForm();
     } catch (err) {
@@ -130,6 +149,11 @@ export default function Report() {
 
 
       <div className="report-table">
+        {appliedFilters && (
+          <p className="report-applied-filters">
+            Showing <strong>{appliedFilters.type}</strong> · {appliedFilters.start} to {appliedFilters.end}
+          </p>
+        )}
         {currentData.length > 0 ? (
           <>
             <div className="table-wrapper">
@@ -137,7 +161,7 @@ export default function Report() {
               <thead>
                 <tr>
                   <th>Receipt No</th>
-                  <th>Chit/FD/Loan No</th>
+                  <th className="col-secondary-id">Chit/FD/Loan No</th>
                   <th>Created At</th>
                   <th className="text-center">Downloads</th>
                 </tr>
@@ -146,25 +170,49 @@ export default function Report() {
                 {currentData.map((item, idx) => (
                   <tr key={idx}>
                     <td>{item.receiptNo || "-"}</td>
-                    <td>{item.chitGroup || item.accountNo || item.loanNo || "-"}</td>
+                    <td className="col-secondary-id">{item.chitGroup || item.accountNo || item.loanNo || "-"}</td>
                     <td>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "-"}</td>
                     <td className="text-center">
-                      <button
-                        className="btn btn-success"
-                        onClick={() => window.open(`${API}/${type.toLowerCase()}/${item._id}/pdf`, "_blank")}
-                        style={{ marginTop: 0, fontSize: "18px" }}
-                      >
-                        <i className="bi bi-download fs-5 me-1"></i>
-                      </button>
-                      {(type === "FD" || type === "LOAN") && (
+                      <div className="actions-cell">
                         <button
-                          className="btn btn-success"
-                          onClick={() => openNoDueCertificateForm(item._id, type)}
-                          style={{ marginTop: 0, marginLeft: "8px", fontSize: "13px" }}
+                          className="btn btn-success btn-download"
+                          onClick={() => window.open(`${API}/${appliedFilters.type.toLowerCase()}/${item._id}/pdf`, "_blank")}
+                          style={{ marginTop: 0 }}
                         >
-                          No Due Certificate
+                          <i className="bi bi-download me-1"></i>Download PDF
                         </button>
-                      )}
+                        {(appliedFilters.type === "FD" || appliedFilters.type === "LOAN") && (
+                          <>
+                            <button
+                              className="btn-more-actions"
+                              onClick={() => toggleRowActions(item._id)}
+                              aria-expanded={openActionsRow === item._id}
+                              aria-label={`More actions for ${item.receiptNo || "this row"}`}
+                            >
+                              More actions
+                            </button>
+                            <div className={`row-actions-menu ${openActionsRow === item._id ? "open" : ""}`}>
+                              {item.certificateNo ? (
+                                <button
+                                  className="btn btn-success"
+                                  onClick={() => downloadExistingCertificate(item._id, appliedFilters.type)}
+                                  style={{ marginTop: 0, fontSize: "13px" }}
+                                >
+                                  Download Certificate
+                                </button>
+                              ) : (
+                                <button
+                                  className="btn btn-success"
+                                  onClick={() => openNoDueCertificateForm(item._id, appliedFilters.type)}
+                                  style={{ marginTop: 0, fontSize: "13px" }}
+                                >
+                                  Issue No Due Certificate
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

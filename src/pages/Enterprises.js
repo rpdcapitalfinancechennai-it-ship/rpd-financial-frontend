@@ -22,10 +22,16 @@ export default function Enterprises() {
           <div className="hero-content">
             <h1 className="hero-title-enterprise">ENTERPRISES</h1>
             <p className="enterprises-hero-subtitle">
-              Trusted wholesale suppliers of essential groceries, focusing on Rice, Dal, 
-              Oil, Cashews, and other nuts. We supply retailers, institutions, hotels, 
+              Trusted wholesale suppliers of essential groceries, focusing on Rice, Dal,
+              Oil, Cashews, and other nuts. We supply retailers, institutions, hotels,
               and bulk buyers with consistent quality.
             </p>
+            <a
+              href={`/?service=Enterprises&message=${encodeURIComponent('Enquire about wholesale supply.')}#contact`}
+              className="enquire-cta-btn"
+            >
+              Enquire About Wholesale Supply →
+            </a>
           </div>
         </div>
       </section>
