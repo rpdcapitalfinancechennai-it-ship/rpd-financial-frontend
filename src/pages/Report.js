@@ -63,7 +63,11 @@ export default function Report() {
     const typePath = certType.toLowerCase();
     setCertSubmitting(true);
     try {
-      await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
+      const res = await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
+      // Remember the number on this row, so it shows "Download Certificate" at once.
+      setData((rows) =>
+        rows.map((row) => (row._id === certTarget ? { ...row, certificateNo: res.data.certificateNo } : row))
+      );
       window.open(`${API}/${typePath}/${certTarget}/no-due-certificate/pdf`, "_blank");
       closeNoDueCertificateForm();
     } catch (err) {
@@ -157,12 +161,17 @@ export default function Report() {
                         <i className="bi bi-download fs-5 me-1"></i>
                       </button>
                       {(type === "FD" || type === "LOAN") && (
+                        // An issued certificate is locked: only download it again.
                         <button
                           className="btn btn-success"
-                          onClick={() => openNoDueCertificateForm(item._id, type)}
+                          onClick={() =>
+                            item.certificateNo
+                              ? window.open(`${API}/${type.toLowerCase()}/${item._id}/no-due-certificate/pdf`, "_blank")
+                              : openNoDueCertificateForm(item._id, type)
+                          }
                           style={{ marginTop: 0, marginLeft: "8px", fontSize: "13px" }}
                         >
-                          No Due Certificate
+                          {item.certificateNo ? "Download Certificate" : "No Due Certificate"}
                         </button>
                       )}
                     </td>
