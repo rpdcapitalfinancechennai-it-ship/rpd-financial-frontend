@@ -14,6 +14,8 @@
   --color-text: #333333;
   --color-muted: #444444;
   --color-border: #cccccc;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
 
   --radius-sm: 6px;
   --radius-md: 12px;
@@ -1290,4 +1292,293 @@ section input {
 .cta-section button {
   white-space: nowrap;
   max-width: 100%;
+}
+
+/* =====================================================
+   DIALOG: the shared Modal component and what goes in it
+   (the No Due Certificate dialog uses it; a new dialog reuses these classes)
+===================================================== */
+body.modal-open {
+  overflow: hidden;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100; /* above the sticky header (1000) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-sm);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 2 * var(--space-sm));
+  max-height: calc(100dvh - 2 * var(--space-sm));
+  overflow: hidden;
+  background: var(--color-white);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* The box takes focus only so a screen reader reads its name. Its buttons and fields show their own focus. */
+.modal:focus {
+  outline: none;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--color-primary);
+}
+
+.modal .modal-close {
+  flex: none;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.modal-body {
+  padding: var(--space-md) var(--space-md) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 9rem; /* a focused box is never left hidden behind the button bar */
+}
+
+/* The row of buttons: always in view at the bottom, even when the content scrolls. */
+.modal-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: var(--space-sm) calc(-1 * var(--space-md)) 0;
+  padding: 12px var(--space-md);
+  background: var(--color-white);
+  border-top: 1px solid var(--color-border);
+}
+
+.modal-actions button {
+  margin-top: 0;
+}
+
+/* --- Dialog forms: one column, also on wide screens, because the box is narrow --- */
+.dialog-form {
+  grid-template-columns: 1fr;
+}
+
+.dialog-form .modal-actions {
+  margin-top: 0;
+}
+
+.dialog-heading {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--fs-md);
+  color: var(--color-secondary);
+}
+
+.dialog-form .dialog-heading {
+  margin-bottom: 0;
+}
+
+.dialog-intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-muted);
+}
+
+/* --- One field: label, control, hint, error (the shared FormField component) --- */
+.form-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-field textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+
+.form-field .required-mark,
+.form-field .error {
+  color: var(--color-danger);
+}
+
+.form-field [aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.field-hint {
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+/* --- Messages inside a dialog --- */
+.form-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--fs-sm);
+}
+
+.form-alert button {
+  margin-top: 0;
+}
+
+.form-note {
+  margin: 0 0 var(--space-sm);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #eff6ff;
+  color: var(--color-blue);
+  font-size: var(--fs-sm);
+}
+
+/* --- Quiet (second choice) and danger (cancel) buttons. Last in the file, so they win over the global button colours. --- */
+button.btn-quiet {
+  background: var(--color-white);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+button.btn-danger {
+  background: var(--color-danger);
+  color: var(--color-white);
+}
+
+/* --- Certificate facts and history --- */
+.cert-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 var(--space-sm);
+  font-size: var(--fs-sm);
+}
+
+.cert-details dt {
+  color: var(--color-muted);
+}
+
+.cert-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cert-history {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cert-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.cert-history button {
+  align-self: flex-start;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+}
+
+/* --- The report row's buttons share one look. The old global .btn rule (made for the marketing pages)
+       turned them into large pills that no longer fit a phone; this rule is more specific, so it wins. --- */
+.report-table button.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary);
+  color: var(--color-white);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.report-table button.row-action-quiet {
+  background: var(--color-white);
+  color: var(--color-secondary);
+  border: 1px solid var(--color-secondary);
+}
+
+.receipt-panel:focus-visible {
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal {
+    max-width: none;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* The main action ends up at the bottom, under the thumb. */
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions button {
+    width: 100%;
+  }
+
+  /* 16px stops iPhones from zooming into a box when it gets focus. */
+  .modal input,
+  .modal select,
+  .modal textarea {
+    font-size: 16px;
+  }
+
+  .cert-details {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .cert-details dd {
+    margin-bottom: 8px;
+  }
 }

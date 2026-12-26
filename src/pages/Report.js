@@ -1,6 +1,8 @@
 import { useState } from "react";
 import axios from "axios";
 import { API } from "../api";
+import NoDueCertificateDialog from "../components/NoDueCertificateDialog";
+import { certificatePdfUrl, openPdf } from "../services/noDueCertificateApi";
 
 export default function Report() {
   const [type, setType] = useState("CHIT");
@@ -42,54 +44,22 @@ export default function Report() {
     setCurrentPage(page);
   };
 
-  const [certTarget, setCertTarget] = useState(null);
-  const [certType, setCertType] = useState(null); // "FD" or "LOAN"
-  const [certForm, setCertForm] = useState({ closureDate: "", closureAmount: "", address: "" });
-  const [certSubmitting, setCertSubmitting] = useState(false);
+  // The record whose No Due Certificate dialog is open: { type: "FD" | "LOAN", id }
+  const [certificateDialog, setCertificateDialog] = useState(null);
 
-  const openNoDueCertificateForm = (id, forType) => {
-    setCertTarget(id);
-    setCertType(forType);
-    setCertForm({ closureDate: "", closureAmount: "", address: "" });
-  };
+  const openCertificateDialog = (item) => setCertificateDialog({ type: appliedFilters.type, id: item._id });
+  const closeCertificateDialog = () => setCertificateDialog(null);
 
-  const closeNoDueCertificateForm = () => {
-    setCertTarget(null);
-    setCertType(null);
-  };
+  // The dialog reports every change it makes, so the row shows the certificate's new state at once.
+  const updateCertificateRow = (view) =>
+    setData((rows) =>
+      rows.map((row) =>
+        row._id === view.record.id ? { ...row, certificateNo: view.certificateNo, closureDate: view.closureDate } : row
+      )
+    );
 
   const toggleRowActions = (id) => {
     setOpenActionsRow((prev) => (prev === id ? null : id));
-  };
-
-  const downloadExistingCertificate = (id, forType) => {
-    window.open(`${API}/${forType.toLowerCase()}/${id}/no-due-certificate/pdf`, "_blank");
-  };
-
-  const submitNoDueCertificate = async (e) => {
-    e.preventDefault();
-    if (!certForm.closureDate || !certForm.closureAmount) {
-      return alert("Closure Date and Closure/Paid Amount are required");
-    }
-
-    const typePath = certType.toLowerCase();
-    setCertSubmitting(true);
-    try {
-      const { data: updated } = await axios.post(`${API}/${typePath}/${certTarget}/no-due-certificate`, certForm);
-      setData((prev) =>
-        prev.map((item) =>
-          item._id === certTarget
-            ? { ...item, certificateNo: updated.certificateNo, closureDate: updated.closureDate }
-            : item
-        )
-      );
-      window.open(`${API}/${typePath}/${certTarget}/no-due-certificate/pdf`, "_blank");
-      closeNoDueCertificateForm();
-    } catch (err) {
-      alert("Failed to generate No Due Certificate: " + (err.response?.data?.error || err.message));
-    } finally {
-      setCertSubmitting(false);
-    }
   };
 
   return (
@@ -167,17 +137,17 @@ export default function Report() {
                 </tr>
               </thead>
               <tbody>
-                {currentData.map((item, idx) => (
-                  <tr key={idx}>
+                {currentData.map((item) => (
+                  <tr key={item._id}>
                     <td>{item.receiptNo || "-"}</td>
                     <td className="col-secondary-id">{item.chitGroup || item.accountNo || item.loanNo || "-"}</td>
                     <td>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "-"}</td>
                     <td className="text-center">
                       <div className="actions-cell">
                         <button
-                          className="btn btn-success btn-download"
-                          onClick={() => window.open(`${API}/${appliedFilters.type.toLowerCase()}/${item._id}/pdf`, "_blank")}
-                          style={{ marginTop: 0 }}
+                          type="button"
+                          className="row-action"
+                          onClick={() => openPdf(`${API}/${appliedFilters.type.toLowerCase()}/${item._id}/pdf`)}
                         >
                           <i className="bi bi-download me-1"></i>Download PDF
                         </button>
@@ -192,23 +162,22 @@ export default function Report() {
                               More actions
                             </button>
                             <div className={`row-actions-menu ${openActionsRow === item._id ? "open" : ""}`}>
-                              {item.certificateNo ? (
+                              {item.certificateNo && (
                                 <button
-                                  className="btn btn-success"
-                                  onClick={() => downloadExistingCertificate(item._id, appliedFilters.type)}
-                                  style={{ marginTop: 0, fontSize: "13px" }}
+                                  type="button"
+                                  className="row-action"
+                                  onClick={() => openPdf(certificatePdfUrl(appliedFilters.type, item._id))}
                                 >
                                   Download Certificate
                                 </button>
-                              ) : (
-                                <button
-                                  className="btn btn-success"
-                                  onClick={() => openNoDueCertificateForm(item._id, appliedFilters.type)}
-                                  style={{ marginTop: 0, fontSize: "13px" }}
-                                >
-                                  Issue No Due Certificate
-                                </button>
                               )}
+                              <button
+                                type="button"
+                                className={`row-action${item.certificateNo ? " row-action-quiet" : ""}`}
+                                onClick={() => openCertificateDialog(item)}
+                              >
+                                {item.certificateNo ? "Correct or cancel certificate" : "Issue No Due Certificate"}
+                              </button>
                             </div>
                           </>
                         )}
@@ -240,73 +209,13 @@ export default function Report() {
         )}
       </div>
 
-      {certTarget && (
-        <div
-          style={{
-            position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.4)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            zIndex: 1000,
-          }}
-        >
-          <form
-            onSubmit={submitNoDueCertificate}
-            style={{
-              backgroundColor: "#fff", padding: "25px", borderRadius: "8px",
-              width: "100%", maxWidth: "400px", boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
-            }}
-          >
-            <h3 style={{ marginTop: 0 }}>{certType === "LOAN" ? "Loan" : "FD"} No Due Certificate</h3>
-
-            <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
-              <span>{certType === "LOAN" ? "Settlement Date" : "Closure Date"} <span style={{ color: "red" }}>*</span></span>
-              <input
-                type="date"
-                value={certForm.closureDate}
-                onChange={e => setCertForm({ ...certForm, closureDate: e.target.value })}
-                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
-                required
-              />
-            </label>
-
-            <label style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
-              <span>{certType === "LOAN" ? "Total Amount Paid (₹)" : "Closure / Maturity Amount (₹)"} <span style={{ color: "red" }}>*</span></span>
-              <input
-                type="number"
-                value={certForm.closureAmount}
-                onChange={e => setCertForm({ ...certForm, closureAmount: e.target.value })}
-                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
-                required
-              />
-            </label>
-
-            <label style={{ display: "flex", flexDirection: "column", marginBottom: "20px" }}>
-              {certType === "LOAN" ? "Customer Address" : "Depositor Address"}
-              <input
-                type="text"
-                value={certForm.address}
-                onChange={e => setCertForm({ ...certForm, address: e.target.value })}
-                style={{ padding: "6px", borderRadius: "4px", marginTop: "5px" }}
-              />
-            </label>
-
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-              <button type="button" onClick={closeNoDueCertificateForm} style={{ padding: "8px 16px" }}>
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={certSubmitting}
-                style={{
-                  backgroundColor: "#4a90e2", color: "#fff", border: "none",
-                  borderRadius: "5px", padding: "8px 16px", cursor: "pointer",
-                }}
-              >
-                {certSubmitting ? "Generating..." : "Generate"}
-              </button>
-            </div>
-          </form>
-        </div>
+      {certificateDialog && (
+        <NoDueCertificateDialog
+          recordType={certificateDialog.type}
+          recordId={certificateDialog.id}
+          onChanged={updateCertificateRow}
+          onClose={closeCertificateDialog}
+        />
       )}
     </div>
   );

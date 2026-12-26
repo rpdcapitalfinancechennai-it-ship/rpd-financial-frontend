@@ -16,7 +16,8 @@ function decodeExpMs(token) {
   }
 }
 
-function getValidToken() {
+// The one place that decides whether the stored token still counts. Route guards and API calls both use it.
+export function getValidToken() {
   const token = localStorage.getItem("token");
   if (!token) return null;
   // Fail closed: an unreadable token and one with no expiry claim are
