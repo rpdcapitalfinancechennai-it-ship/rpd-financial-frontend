@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.png";
-import useAuthToken from "../hooks/useAuthToken";
+import useAuthToken, { endSession } from "../hooks/useAuthToken";
 
 const PUBLIC_LINKS = [
   { path: "/", label: "Home" },
@@ -25,8 +25,7 @@ export default function Header() {
   const [navOpen, setNavOpen] = useState(false);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    window.dispatchEvent(new Event("auth-changed"));
+    endSession();
     navigate("/login");
     setNavOpen(false);
   };

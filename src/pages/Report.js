@@ -1,8 +1,60 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import { API } from "../api";
 import NoDueCertificateDialog from "../components/NoDueCertificateDialog";
 import { certificatePdfUrl, openPdf } from "../services/noDueCertificateApi";
+
+// The No Due Certificate buttons of one FD or Loan row. With no certificate there is one button; with a certificate
+// there are three. The same words repeat in every row, so each button also names its row for a screen reader
+// ("Edit certificate for FD 1005"), and its visible words stay at the start of that name.
+function CertificateActions({ item, recordType, onOpenDialog }) {
+  const rowName = `${recordType} ${item.accountNo || item.loanNo || item.receiptNo || "-"}`;
+  const firstButtonId = `certificate-first-${item._id}`; // where the focus goes when the button that opened the dialog is gone
+
+  if (!item.certificateNo) {
+    return (
+      <button
+        type="button"
+        id={firstButtonId}
+        className="row-action"
+        aria-label={`Issue No Due Certificate for ${rowName}`}
+        onClick={() => onOpenDialog(item, "issue")}
+      >
+        Issue No Due Certificate
+      </button>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        id={firstButtonId}
+        className="row-action"
+        aria-label={`Download Certificate for ${rowName}`}
+        onClick={() => openPdf(certificatePdfUrl(recordType, item._id))}
+      >
+        Download Certificate
+      </button>
+      <button
+        type="button"
+        className="row-action row-action-quiet"
+        aria-label={`Edit certificate for ${rowName}`}
+        onClick={() => onOpenDialog(item, "edit")}
+      >
+        Edit
+      </button>
+      <button
+        type="button"
+        className="row-action row-action-danger"
+        aria-label={`Delete certificate for ${rowName}`}
+        onClick={() => onOpenDialog(item, "delete")}
+      >
+        Delete
+      </button>
+    </>
+  );
+}
 
 export default function Report() {
   const [type, setType] = useState("CHIT");
@@ -44,11 +96,28 @@ export default function Report() {
     setCurrentPage(page);
   };
 
-  // The record whose No Due Certificate dialog is open: { type: "FD" | "LOAN", id }
+  // The No Due Certificate dialog that is open: { type: "FD" | "LOAN", id, action: "issue" | "edit" | "delete" }
   const [certificateDialog, setCertificateDialog] = useState(null);
+  // The row whose dialog just closed, until the focus is sure to be back in the page (see the effect below).
+  const [rowToFocus, setRowToFocus] = useState(null);
 
-  const openCertificateDialog = (item) => setCertificateDialog({ type: appliedFilters.type, id: item._id });
-  const closeCertificateDialog = () => setCertificateDialog(null);
+  const openCertificateDialog = (item, action) =>
+    setCertificateDialog({ type: appliedFilters.type, id: item._id, action });
+  const closeCertificateDialog = () => {
+    setRowToFocus(certificateDialog.id);
+    setCertificateDialog(null);
+  };
+
+  // The dialog gives the focus back to the button that opened it. After an Issue or a Delete that button is gone,
+  // because the row now has other buttons, and the focus would fall to the top of the page. Then it goes to the
+  // first certificate button of the row. (The dialog has closed by the time this runs, so the page can take focus.)
+  useEffect(() => {
+    if (certificateDialog || !rowToFocus) return;
+    if (!document.activeElement || document.activeElement === document.body) {
+      document.getElementById(`certificate-first-${rowToFocus}`)?.focus();
+    }
+    setRowToFocus(null);
+  }, [certificateDialog, rowToFocus]);
 
   // The dialog reports every change it makes, so the row shows the certificate's new state at once.
   const updateCertificateRow = (view) =>
@@ -162,22 +231,11 @@ export default function Report() {
                               More actions
                             </button>
                             <div className={`row-actions-menu ${openActionsRow === item._id ? "open" : ""}`}>
-                              {item.certificateNo && (
-                                <button
-                                  type="button"
-                                  className="row-action"
-                                  onClick={() => openPdf(certificatePdfUrl(appliedFilters.type, item._id))}
-                                >
-                                  Download Certificate
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className={`row-action${item.certificateNo ? " row-action-quiet" : ""}`}
-                                onClick={() => openCertificateDialog(item)}
-                              >
-                                {item.certificateNo ? "Correct or cancel certificate" : "Issue No Due Certificate"}
-                              </button>
+                              <CertificateActions
+                                item={item}
+                                recordType={appliedFilters.type}
+                                onOpenDialog={openCertificateDialog}
+                              />
                             </div>
                           </>
                         )}
@@ -213,6 +271,7 @@ export default function Report() {
         <NoDueCertificateDialog
           recordType={certificateDialog.type}
           recordId={certificateDialog.id}
+          action={certificateDialog.action}
           onChanged={updateCertificateRow}
           onClose={closeCertificateDialog}
         />

@@ -1,81 +1,117 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Modal, { ModalActions } from "./Modal";
 import FormField from "./FormField";
+import CheckboxField from "./CheckboxField";
 import CertificateDetails from "./CertificateDetails";
-import CertificateHistory from "./CertificateHistory";
+import { endSession } from "../hooks/useAuthToken";
 import {
-  cancelCertificate,
-  cancelledCertificatePdfUrl,
   certificatePdfUrl,
+  deleteCertificate,
+  editCertificate,
   issueCertificate,
   loadCertificate,
   openPdf,
   readApiError,
-  reissueCertificate,
 } from "../services/noDueCertificateApi";
-import { toDateInputValue } from "../utils/format";
+import { formatAmount, toDateInputValue } from "../utils/format";
 
-// The one dialog for a record's No Due Certificate, for an FD and a Loan alike:
+// The one dialog for a record's No Due Certificate, for an FD and a Loan alike. The button on the report row
+// decides what it is for (`action`), and every action starts by loading the record from the server:
 //
-//   no certificate --Issue--> active --Correct and reissue--> active (new number, old one kept in history)
-//                              active --Cancel--> no certificate (old one kept in history)
+//   action "issue"    loading -> form             -> done
+//   action "edit"     loading -> form             -> done     (the number stays the same)
+//   action "delete"   loading -> confirmDelete    -> done     (the number is never used again)
 //
-// The server is the single source of truth: it sends the words (`labels`), the limits and the rules' answers.
-// This file only shows them and carries the staff member's input back.
+// Loading first means Edit and Delete use the certificate number that is current now. If the report was out of
+// date (a certificate appeared, or is gone), `done` says so in plain words and nothing is sent. The same happens
+// when the server answers 409 (the certificate was changed meanwhile): the server's words and Close.
+//
+// The server is the single source of truth: it sends the words (`labels`) and the limits, and it judges every rule.
+// This file only shows them, carries the staff member's input back and puts the server's field errors by their boxes.
 
-const EMPTY_FORM = { closureDate: "", closureAmount: "", address: "", reason: "" };
+const EMPTY_FORM = { closureDate: "", closureAmount: "", address: "", loanFullyRepaid: false };
 
-// The boxes that must not be empty before a save is sent. The server still checks everything else.
-const REQUIRED = {
-  issue: ["closureDate", "closureAmount"],
-  reissue: ["closureDate", "closureAmount", "reason"],
-  cancel: ["reason"],
+// The words that differ between the issue form and the edit form.
+const FORM_TEXT = {
+  issue: { heading: "Issue certificate", submit: "Issue certificate" },
+  edit: { heading: "Edit certificate", submit: "Save changes" },
 };
-
-const FIX_FIELDS_MESSAGE = "Please correct the highlighted fields.";
 
 const DONE_TITLES = {
-  issued: "Certificate issued",
-  reissued: "New certificate issued",
-  cancelled: "Certificate cancelled",
+  issued: "Certificate issued.",
+  updated: "Certificate updated.",
+  deleted: "Certificate deleted.",
 };
 
-function ProblemBanner({ problem, onShowLatest }) {
+// The result screens that are one plain sentence and Close: the report was out of date (the record has a certificate
+// already, or has none), or the server refused the save/delete because the certificate was changed (409) or is
+// simply gone (404, see CERTIFICATE_GONE_MESSAGE below) by someone else: either way its words are shown.
+const PLAIN_SENTENCES = {
+  exists: ({ certificateNo }) => `This record already has a certificate (${certificateNo}), so nothing was changed.`,
+  none: () => "This record has no certificate now. Someone may have deleted it.",
+  conflict: ({ message }) => message,
+};
+
+// The server's exact words (services/noDueCertificateService.js, requireCertificate) when ITS OWN check finds the
+// certificate already gone at the moment of saving. A 404 with any other words means the record itself cannot be
+// found, which is a different, still-recoverable problem and stays on the form/question as an ordinary error.
+const CERTIFICATE_GONE_MESSAGE = "This record has no certificate now. Close this window and reload the report.";
+
+// The amount as its box shows it. A missing amount (an old record) is an empty box, never the word "undefined".
+const amountToInput = (amount) => (amount === null || amount === undefined ? "" : String(amount));
+
+// The edit form starts with what is saved now: all three boxes, because all three are checked again when it is saved.
+const editForm = (current) => ({
+  ...EMPTY_FORM,
+  closureDate: toDateInputValue(current.closureDate),
+  closureAmount: amountToInput(current.closureAmount),
+  address: current.address || "",
+});
+
+// What an issue sends. Only a loan has the "fully repaid" question: the server sends its words in `labels.confirmRepaid`.
+const issueBody = (form, labels) => ({
+  closureDate: form.closureDate,
+  closureAmount: form.closureAmount,
+  address: form.address,
+  ...(labels.confirmRepaid ? { loanFullyRepaid: form.loanFullyRepaid } : {}),
+});
+
+function ProblemBanner({ problem }) {
   if (!problem) return null;
   return (
     <div className="form-alert" role="alert">
       <span>{problem.message}</span>
-      {problem.status === 409 && onShowLatest && (
-        <button type="button" className="btn-quiet" onClick={onShowLatest}>
-          Show latest
+      {problem.status === 401 && (
+        <button type="button" className="btn-quiet" onClick={endSession}>
+          Sign in again
         </button>
       )}
     </div>
   );
 }
 
-// The form for issue, reissue and cancel. Which boxes show depends on `showDetails` and `showReason`.
-function CertificateForm({
-  view,
-  form,
-  problem,
-  busy,
-  onChange,
-  onSubmit,
-  onBack,
-  onShowLatest,
-  heading,
-  intro,
-  showDetails,
-  showReason,
-  submitLabel,
-  busyLabel,
-  backLabel,
-  danger,
-}) {
+// Which record a form is for, so the staff member sees it before saving (and, for a loan, before ticking that it is repaid).
+function RecordLine({ view }) {
+  const { labels, record } = view;
+  const hasLoanAmount = record.loanAmount !== undefined && record.loanAmount !== null;
+  return (
+    <p className="dialog-intro">
+      <strong>
+        {labels.recordNumber} {record.number || "-"}
+      </strong>
+      {` · ${record.name || "-"}`}
+      {hasLoanAmount && ` · Loan amount ₹${formatAmount(record.loanAmount)}`}
+    </p>
+  );
+}
+
+// The form for issue and for edit. Edit has the same three boxes as issue, and the number is shown, not asked.
+function CertificateForm({ action, view, form, problem, busy, onChange, onSubmit, onClose }) {
   const formRef = useRef(null);
-  const { labels, limits } = view;
+  const { labels, limits, current } = view;
   const fields = problem?.fields || {};
+  const isEdit = action === "edit";
+  const text = FORM_TEXT[action];
 
   // After a failed save, put the cursor on the first box that needs a correction.
   useEffect(() => {
@@ -84,196 +120,234 @@ function CertificateForm({
 
   return (
     <form ref={formRef} className="dialog-form" onSubmit={onSubmit} noValidate>
-      <h3 className="dialog-heading">{heading}</h3>
-      {intro && <p className="dialog-intro">{intro}</p>}
-      <ProblemBanner problem={problem} onShowLatest={onShowLatest} />
+      <h3 className="dialog-heading">{text.heading}</h3>
+      <RecordLine view={view} />
+      <p className="dialog-intro">
+        {isEdit
+          ? `Certificate number stays the same: ${current.certificateNo}. You can change the date, the amount and the address.`
+          : "The certificate gets its number when you save."}
+      </p>
+      <ProblemBanner problem={problem} />
 
-      {showDetails && (
-        <>
-          <FormField
-            label={labels.date}
-            type="date"
-            required
-            autoFocus
-            value={form.closureDate}
-            onChange={onChange("closureDate")}
-            error={fields.closureDate}
-          />
-          <FormField
-            label={labels.amount}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            required
-            value={form.closureAmount}
-            onChange={onChange("closureAmount")}
-            error={fields.closureAmount}
-          />
-          <FormField
-            label={labels.address}
-            as="textarea"
-            rows={2}
-            maxLength={limits.addressMax}
-            hint="Optional. Printed on the certificate."
-            value={form.address}
-            onChange={onChange("address")}
-            error={fields.address}
-          />
-        </>
-      )}
-
-      {showReason && (
-        <FormField
-          label="Reason"
-          as="textarea"
-          rows={3}
+      <FormField
+        label={labels.date}
+        type="date"
+        required
+        autoFocus
+        value={form.closureDate}
+        onChange={onChange("closureDate")}
+        error={fields.closureDate}
+      />
+      <FormField
+        label={labels.amount}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        required
+        value={form.closureAmount}
+        onChange={onChange("closureAmount")}
+        error={fields.closureAmount}
+      />
+      <FormField
+        label={labels.address}
+        as="textarea"
+        rows={2}
+        maxLength={limits.addressMax}
+        hint="Optional. Printed on the certificate."
+        value={form.address}
+        onChange={onChange("address")}
+        error={fields.address}
+      />
+      {!isEdit && labels.confirmRepaid && (
+        <CheckboxField
+          label={labels.confirmRepaid}
           required
-          autoFocus={!showDetails}
-          maxLength={limits.reasonMax}
-          hint={`At least ${limits.reasonMin} characters. It is kept in the history.`}
-          value={form.reason}
-          onChange={onChange("reason")}
-          error={fields.reason}
+          checked={form.loanFullyRepaid}
+          onChange={onChange("loanFullyRepaid")}
+          error={fields.loanFullyRepaid}
         />
       )}
 
       <ModalActions>
-        <button type="submit" className={danger ? "btn-danger" : undefined} disabled={busy}>
-          {busy ? busyLabel : submitLabel}
+        <button type="submit" disabled={busy}>
+          {busy ? "Saving…" : text.submit}
         </button>
-        <button type="button" className="btn-quiet" onClick={onBack} disabled={busy}>
-          {backLabel}
+        <button type="button" className="btn-quiet" onClick={onClose} disabled={busy}>
+          Close
         </button>
       </ModalActions>
     </form>
   );
 }
 
-export default function NoDueCertificateDialog({ recordType, recordId, onChanged, onClose }) {
-  const [step, setStep] = useState("loading"); // loading | loadFailed | issue | manage | reissue | cancel | done
-  const [view, setView] = useState(null); // what the server sent last
+// The question before a delete. "Keep certificate" has the focus, so pressing Enter by mistake changes nothing.
+function DeleteQuestion({ view, problem, busy, onKeep, onDelete }) {
+  const textId = useId();
+  return (
+    <>
+      <h3 className="dialog-heading">Delete this certificate?</h3>
+      <p className="dialog-intro" id={textId}>
+        Use Delete only for a wrong entry. Number {view.current.certificateNo} will never be used again. This is
+        recorded, but is not shown on any screen.
+      </p>
+      <ProblemBanner problem={problem} />
+      <CertificateDetails view={view} />
+      <ModalActions>
+        <button type="button" data-autofocus="" aria-describedby={textId} onClick={onKeep} disabled={busy}>
+          Keep certificate
+        </button>
+        <button type="button" className="btn-danger" onClick={onDelete} disabled={busy}>
+          {busy ? "Deleting…" : "Delete certificate"}
+        </button>
+      </ModalActions>
+    </>
+  );
+}
+
+// What happened. A finished action shows its number (and the download, unless the certificate is gone);
+// an out-of-date report, or a 409, shows a plain sentence. The box takes the focus, so a screen reader reads it.
+function DoneStep({ result, onDownload, onClose }) {
+  const { kind, certificateNo } = result;
+  const title = DONE_TITLES[kind];
+
+  return (
+    <>
+      {title ? (
+        <div className="receipt-panel" role="status" tabIndex={-1} data-autofocus="">
+          <div className="receipt-panel-info">
+            <span>{title}</span>
+            <strong>{certificateNo}</strong>
+          </div>
+          {kind !== "deleted" && (
+            <div className="receipt-panel-actions">
+              <button type="button" onClick={onDownload}>
+                Download Certificate
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="form-note" role="status" tabIndex={-1} data-autofocus="">
+          {PLAIN_SENTENCES[kind](result)}
+        </p>
+      )}
+      <ModalActions>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </ModalActions>
+    </>
+  );
+}
+
+export default function NoDueCertificateDialog({ recordType, recordId, action = "issue", onChanged, onClose }) {
+  const [step, setStep] = useState("loading"); // loading | loadFailed | form | confirmDelete | done
+  const [view, setView] = useState(null); // what the server sent when the dialog opened
   const [form, setForm] = useState(EMPTY_FORM);
-  const [problem, setProblem] = useState(null); // { status, message, fields } of the last failed action
+  const [problem, setProblem] = useState(null); // { status, message, fields } of the last failed call
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null); // what just happened, for the "done" step
-  const [notice, setNotice] = useState("");
+  const [result, setResult] = useState(null); // what just happened, for the "done" step: { kind, certificateNo, message }
+
+  // The report hands over a new `onChanged` every time it draws. Loading must not start again for that,
+  // so the dialog keeps the latest one here and calls it from there.
+  const latestOnChanged = useRef(onChanged);
+  useEffect(() => {
+    latestOnChanged.current = onChanged;
+  });
 
   const load = useCallback(async () => {
     setStep("loading");
     setProblem(null);
     try {
       const loaded = await loadCertificate(recordType, recordId);
+      const { current } = loaded;
       setView(loaded);
-      setForm({ ...EMPTY_FORM, address: loaded.suggestedAddress || "" });
-      setStep(loaded.current ? "manage" : "issue");
-      return loaded;
+
+      // The server's answer wins over the button that was pressed, because the report may be out of date.
+      // Issue needs a record without a certificate; Edit and Delete need one with a certificate.
+      const reportIsOutOfDate = action === "issue" ? Boolean(current) : !current;
+      if (reportIsOutOfDate) {
+        setResult({ kind: current ? "exists" : "none", certificateNo: current?.certificateNo });
+        setStep("done");
+        latestOnChanged.current(loaded);
+      } else if (action === "delete") {
+        setStep("confirmDelete");
+      } else {
+        setForm(action === "edit" ? editForm(current) : { ...EMPTY_FORM, address: loaded.suggestedAddress || "" });
+        setStep("form");
+      }
     } catch (error) {
       setProblem(readApiError(error));
       setStep("loadFailed");
-      return null;
     }
-  }, [recordType, recordId]);
+  }, [recordType, recordId, action]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // The certificate changed under us (someone else was faster): read it again and tell the report.
-  const showLatest = async () => {
-    setNotice("");
-    const loaded = await load();
-    if (loaded) onChanged(loaded);
-  };
-
   const changeField = (name) => (event) => {
-    const { value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+    const { type, checked, value } = event.target;
+    setForm((currentForm) => ({ ...currentForm, [name]: type === "checkbox" ? checked : value }));
   };
 
-  const missingFields = (kind) => {
-    const names = { closureDate: view.labels.date, closureAmount: view.labels.amount, reason: "Reason" };
-    const fields = {};
-    REQUIRED[kind].forEach((name) => {
-      if (!form[name].trim()) fields[name] = `${names[name]} is required.`;
-    });
-    return Object.keys(fields).length > 0 ? { status: 400, message: FIX_FIELDS_MESSAGE, fields } : null;
-  };
-
-  // Every successful action ends here: keep what the server says, tell the report, show the result.
-  const finish = (updated, outcome) => {
-    setView(updated);
-    onChanged(updated);
-    if (outcome) {
-      setResult(outcome);
-      setStep("done");
-    } else {
-      setNotice("This record already had a certificate, so nothing was changed. Here it is.");
-      setStep("manage");
-    }
-  };
-
-  const submit = (kind) => async (event) => {
-    event.preventDefault();
+  // Locks the dialog while a request is out. A failure stays on screen, with what was typed.
+  const guarded = async (request) => {
     if (busy) return;
-    const missing = missingFields(kind);
-    if (missing) {
-      setProblem(missing);
-      return;
-    }
-
-    const certificateNo = view.current?.certificateNo;
-    const { closureDate, closureAmount, address, reason } = form;
     setBusy(true);
     setProblem(null);
     try {
-      if (kind === "issue") {
-        const { view: updated, created } = await issueCertificate(recordType, recordId, {
-          closureDate,
-          closureAmount,
-          address,
-        });
-        finish(updated, created ? { kind: "issued", certificateNo: updated.certificateNo } : null);
-      } else if (kind === "reissue") {
-        const updated = await reissueCertificate(recordType, recordId, {
-          certificateNo,
-          reason,
-          closureDate,
-          closureAmount,
-          address,
-        });
-        finish(updated, { kind: "reissued", certificateNo: updated.certificateNo, replaced: certificateNo });
-      } else {
-        const updated = await cancelCertificate(recordType, recordId, { certificateNo, reason });
-        finish(updated, { kind: "cancelled", certificateNo, copyIndex: updated.history.length - 1 });
-      }
+      await request();
     } catch (error) {
-      setProblem(readApiError(error));
+      const failure = readApiError(error);
+      const certificateGone = failure.status === 404 && failure.message === CERTIFICATE_GONE_MESSAGE;
+      if (failure.status === 409 || certificateGone) {
+        // The certificate was changed, or deleted outright, under this screen, so sending the same request again
+        // would fail the same way. Show the server's words with Close only; opening Edit or Delete again reads
+        // whatever is current.
+        setResult({ kind: "conflict", message: failure.message });
+        setStep("done");
+      } else {
+        setProblem(failure);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const goTo = (nextStep, nextForm = EMPTY_FORM) => {
-    setForm(nextForm);
-    setProblem(null);
-    setNotice("");
-    setStep(nextStep);
+  // Every success ends here: tell the report (so its row changes), then show what happened.
+  const finish = (updated, kind, certificateNo = updated.certificateNo) => {
+    latestOnChanged.current(updated);
+    setResult({ kind, certificateNo });
+    setStep("done");
   };
 
-  const startIssue = () => goTo("issue", { ...EMPTY_FORM, address: view.suggestedAddress || "" });
-  const startCancel = () => goTo("cancel");
-  const startReissue = () => {
-    const { closureDate, closureAmount, address } = view.current;
-    goTo("reissue", {
-      closureDate: toDateInputValue(closureDate),
-      closureAmount: String(closureAmount),
-      address: address || "",
-      reason: "",
+  const issue = (event) => {
+    event.preventDefault();
+    guarded(async () => {
+      const { view: updated, created } = await issueCertificate(recordType, recordId, issueBody(form, view.labels));
+      finish(updated, created ? "issued" : "exists");
     });
   };
 
-  const current = view?.current;
-  const formProps = { view, form, problem, busy, onChange: changeField, onShowLatest: showLatest };
+  const edit = (event) => {
+    event.preventDefault();
+    const { certificateNo } = view.current;
+    guarded(async () => {
+      const { closureDate, closureAmount, address } = form;
+      finish(
+        await editCertificate(recordType, recordId, { certificateNo, closureDate, closureAmount, address }),
+        "updated"
+      );
+    });
+  };
+
+  const remove = () => {
+    const { certificateNo } = view.current;
+    guarded(async () => {
+      finish(await deleteCertificate(recordType, recordId, certificateNo), "deleted", certificateNo);
+    });
+  };
 
   return (
     <Modal title={view?.labels.title || "No Due Certificate"} onClose={onClose} busy={busy} focusKey={step}>
@@ -293,113 +367,29 @@ export default function NoDueCertificateDialog({ recordType, recordId, onChanged
         </>
       )}
 
-      {step === "issue" && (
+      {step === "form" && (
         <CertificateForm
-          {...formProps}
-          onSubmit={submit("issue")}
-          onBack={onClose}
-          heading="Issue certificate"
-          intro="The certificate gets its number when you save."
-          showDetails
-          submitLabel="Issue certificate"
-          busyLabel="Saving…"
-          backLabel="Close"
+          action={action}
+          view={view}
+          form={form}
+          problem={problem}
+          busy={busy}
+          onChange={changeField}
+          onSubmit={action === "edit" ? edit : issue}
+          onClose={onClose}
         />
       )}
 
-      {step === "manage" && current && (
-        <>
-          {notice && (
-            <p className="form-note" role="status">
-              {notice}
-            </p>
-          )}
-          <h3 className="dialog-heading">Current certificate</h3>
-          <CertificateDetails view={view} />
-          <CertificateHistory view={view} recordType={recordType} recordId={recordId} />
-          <ModalActions>
-            <button type="button" onClick={() => openPdf(certificatePdfUrl(recordType, recordId))}>
-              Download certificate
-            </button>
-            <button type="button" className="btn-quiet" onClick={startReissue}>
-              Correct and reissue
-            </button>
-            <button type="button" className="btn-danger" onClick={startCancel}>
-              Cancel certificate
-            </button>
-          </ModalActions>
-        </>
+      {step === "confirmDelete" && (
+        <DeleteQuestion view={view} problem={problem} busy={busy} onKeep={onClose} onDelete={remove} />
       )}
 
-      {step === "reissue" && current && (
-        <CertificateForm
-          {...formProps}
-          onSubmit={submit("reissue")}
-          onBack={() => goTo("manage")}
-          heading="Correct and reissue"
-          intro={`Certificate ${current.certificateNo} will be cancelled and kept in the history. A new certificate with a new number is issued with the details below.`}
-          showDetails
-          showReason
-          submitLabel="Cancel old and issue new"
-          busyLabel="Saving…"
-          backLabel="Back"
+      {step === "done" && (
+        <DoneStep
+          result={result}
+          onDownload={() => openPdf(certificatePdfUrl(recordType, recordId))}
+          onClose={onClose}
         />
-      )}
-
-      {step === "cancel" && current && (
-        <CertificateForm
-          {...formProps}
-          onSubmit={submit("cancel")}
-          onBack={() => goTo("manage")}
-          heading="Cancel certificate"
-          intro={`Certificate ${current.certificateNo} will be cancelled and kept in the history. This record will have no certificate until you issue a new one.`}
-          showReason
-          submitLabel="Cancel certificate"
-          busyLabel="Cancelling…"
-          backLabel="Back"
-          danger
-        />
-      )}
-
-      {step === "done" && result && (
-        <>
-          <div className="receipt-panel" role="status" tabIndex={-1} data-autofocus="">
-            <div className="receipt-panel-info">
-              <span>{DONE_TITLES[result.kind]}</span>
-              <strong>{result.certificateNo}</strong>
-            </div>
-            <div className="receipt-panel-actions">
-              {result.kind === "cancelled" ? (
-                <button
-                  type="button"
-                  onClick={() => openPdf(cancelledCertificatePdfUrl(recordType, recordId, result.copyIndex))}
-                >
-                  Download cancelled copy
-                </button>
-              ) : (
-                <button type="button" onClick={() => openPdf(certificatePdfUrl(recordType, recordId))}>
-                  Download certificate
-                </button>
-              )}
-            </div>
-          </div>
-          {result.kind === "reissued" && (
-            <p className="dialog-intro">Certificate {result.replaced} is cancelled. It stays in the history.</p>
-          )}
-          {result.kind === "cancelled" && (
-            <p className="dialog-intro">This record has no certificate now. You can issue a new one.</p>
-          )}
-          <ModalActions>
-            {result.kind === "cancelled" && (
-              <button type="button" className="btn-quiet" onClick={startIssue}>
-                Issue a new certificate
-              </button>
-            )}
-            <button type="button" onClick={onClose}>
-              Close
-            </button>
-          </ModalActions>
-        </>
       )}
     </Modal>
   );

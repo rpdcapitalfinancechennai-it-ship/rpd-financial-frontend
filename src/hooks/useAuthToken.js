@@ -3,10 +3,11 @@ import { useState, useEffect } from "react";
 // Reads the JWT payload's exp claim without verifying the signature.
 // This is only a UI convenience so the header/guards don't treat an
 // expired-but-still-stored token as "signed in" — it is NOT a security
-// check. The backend's auth routes do verify a token's signature and
-// expiry, but the financial API routes (/api/loan, /api/fd, /api/chit,
-// /api/report) currently have no auth middleware at all, so this hook
-// has no bearing on whether those endpoints are actually protected.
+// check. The server verifies a token's signature and expiry itself, and it
+// requires sign-in to issue, edit or delete a No Due Certificate (viewing and
+// downloading one stay open). The other financial API routes (/api/loan,
+// /api/fd, /api/chit, /api/report) have no auth middleware, so this hook has
+// no bearing on whether those endpoints are protected.
 function decodeExpMs(token) {
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
@@ -28,6 +29,13 @@ export function getValidToken() {
     return null;
   }
   return token;
+}
+
+// Ends the session: forgets the token and tells every listener below (the route guards and the header), which then
+// send the user to the sign-in page. Logout uses it, and so does a certificate call that the server answers with 401.
+export function endSession() {
+  localStorage.removeItem("token");
+  window.dispatchEvent(new Event("auth-changed"));
 }
 
 export default function useAuthToken() {

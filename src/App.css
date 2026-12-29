@@ -539,8 +539,11 @@ table button {
     width: 100%;
   }
 
+  /* Up to three certificate buttons (Download, Edit, Delete) sit here: a gap keeps Delete away from Edit. */
   .row-actions-menu.open {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 
@@ -1433,6 +1436,41 @@ body.modal-open {
   color: var(--color-muted);
 }
 
+/* --- A tick box with its question (the shared CheckboxField component): box and words on one line --- */
+.form-field .check-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px; /* the whole line can be pressed */
+  cursor: pointer;
+}
+
+.form-field .check-label input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-secondary);
+}
+
+.form-field .check-label span {
+  margin-bottom: 0;
+}
+
+/* The global focus style only softens a border, which a tick box does not show: give it a clear ring.
+   The error outline comes first, so the focus ring wins while the box has the focus. */
+.form-field .check-label input[aria-invalid="true"] {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+.form-field .check-label input:focus-visible {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 2px;
+}
+
 /* --- Messages inside a dialog --- */
 .form-alert {
   display: flex;
@@ -1461,7 +1499,13 @@ body.modal-open {
   font-size: var(--fs-sm);
 }
 
-/* --- Quiet (second choice) and danger (cancel) buttons. Last in the file, so they win over the global button colours. --- */
+/* Outside a form (the delete question) there is no grid gap, so these keep their own distance. */
+.modal-body > .dialog-intro,
+.modal-body > .form-alert {
+  margin-bottom: var(--space-xs);
+}
+
+/* --- Quiet (second choice) and danger (delete) buttons. Last in the file, so they win over the global button colours. --- */
 button.btn-quiet {
   background: var(--color-white);
   color: var(--color-text);
@@ -1473,7 +1517,7 @@ button.btn-danger {
   color: var(--color-white);
 }
 
-/* --- Certificate facts and history --- */
+/* --- Certificate facts --- */
 .cert-details {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -1492,31 +1536,6 @@ button.btn-danger {
   overflow-wrap: anywhere;
 }
 
-.cert-history {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cert-history li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
-
-.cert-history button {
-  align-self: flex-start;
-  margin-top: 6px;
-  font-size: var(--fs-xs);
-}
-
 /* --- The report row's buttons share one look. The old global .btn rule (made for the marketing pages)
        turned them into large pills that no longer fit a phone; this rule is more specific, so it wins. --- */
 .report-table button.row-action {
@@ -1531,6 +1550,7 @@ button.btn-danger {
   color: var(--color-white);
   font-size: 13px;
   font-weight: 500;
+  min-height: 44px;
 }
 
 .report-table button.row-action-quiet {
@@ -1539,7 +1559,15 @@ button.btn-danger {
   border: 1px solid var(--color-secondary);
 }
 
-.receipt-panel:focus-visible {
+.report-table button.row-action-danger {
+  background: var(--color-white);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+/* The message or result that takes the focus when a step opens shows it, for keyboard users. */
+.receipt-panel:focus-visible,
+.form-note:focus-visible {
   outline: 2px solid var(--color-secondary);
   outline-offset: 2px;
 }
