@@ -176,7 +176,7 @@ describe("Report: issue", () => {
     const rowsBefore = rowNodes();
 
     await pressRowButton(buttonByText("Issue No Due Certificate", row("RPD/FD/1001")));
-    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/a1/no-due-certificate`);
+    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/a1/no-due-certificate`, {});
     expect(heading()).toBe("Issue certificate");
 
     type(fieldByLabel("Closure Date"), "2026-12-05");
@@ -238,7 +238,7 @@ describe("Report: issue", () => {
     expect(row("RPD/L/2002").querySelector('[aria-label="Edit certificate for LOAN 7002"]')).not.toBeNull();
 
     await pressRowButton(buttonByText("Issue No Due Certificate", row("RPD/L/2001")));
-    expect(axios.get).toHaveBeenCalledWith(`${API}/loan/l1/no-due-certificate`);
+    expect(axios.get).toHaveBeenCalledWith(`${API}/loan/l1/no-due-certificate`, {});
     expect(dialog().textContent).toContain("I confirm this loan is fully repaid and the balance is zero");
 
     type(fieldByLabel("Settlement Date"), "2026-12-05");
@@ -268,7 +268,7 @@ describe("Report: edit", () => {
     const edit = buttonByText("Edit", row("RPD/FD/1002"));
 
     await pressRowButton(edit);
-    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/b2/no-due-certificate`);
+    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/b2/no-due-certificate`, {});
     expect(heading()).toBe("Edit certificate");
     expect(fieldByLabel("Closure Date").value).toBe("2026-12-05");
     expect(fieldByLabel("Closure / Maturity Amount").value).toBe("115000");
@@ -303,7 +303,7 @@ describe("Report: delete", () => {
     await loadReport("FD");
 
     await pressRowButton(buttonByText("Delete", row("RPD/FD/1002")));
-    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/b2/no-due-certificate`);
+    expect(axios.get).toHaveBeenCalledWith(`${API}/fd/b2/no-due-certificate`, {});
     expect(heading()).toBe("Delete this certificate?");
     expect(dialog().textContent).toContain("Number RPD/FD/NDC/1001 will never be used again.");
     expect(document.activeElement).toBe(buttonByText("Keep certificate", dialog()));

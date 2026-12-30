@@ -48,12 +48,24 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe("noDueCertificateApi: what is sent", () => {
-  it("reads with a GET and no sign-in header, even when signed in (a browser link cannot send one)", async () => {
-    localStorage.setItem("token", fakeToken());
+  it("reads with a GET, with the sign-in header", async () => {
+    const token = fakeToken();
+    localStorage.setItem("token", token);
     const view = await loadCertificate("FD", "rec1");
 
     expect(view).toEqual({ certificateNo: "RPD/FD/NDC/1005" });
-    expect(requests).toEqual([{ method: "get", url: address, authorization: undefined, body: undefined }]);
+    expect(requests).toEqual([{ method: "get", url: address, authorization: `Bearer ${token}`, body: undefined }]);
+  });
+
+  it("sends no sign-in header to read when nobody is signed in", async () => {
+    await loadCertificate("FD", "rec1");
+    expect(requests[0].authorization).toBeUndefined();
+  });
+
+  it("sends no sign-in header to read with a token that has expired", async () => {
+    localStorage.setItem("token", fakeToken(-60));
+    await loadCertificate("FD", "rec1");
+    expect(requests[0].authorization).toBeUndefined();
   });
 
   it("uses the loan address for a loan", async () => {

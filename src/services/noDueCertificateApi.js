@@ -6,13 +6,13 @@ import { getValidToken } from "../hooks/useAuthToken";
 // an error is read are written once. The rules themselves (what is valid, which number comes next) live on the
 // server. This file only carries them.
 //
-//   GET    /:id/no-due-certificate        the certificate, with the words and limits the screen uses   open
+//   GET    /:id/no-due-certificate        the certificate, with the words and limits the screen uses   signed in
 //   POST   /:id/no-due-certificate        issue                                                        signed in
 //   PUT    /:id/no-due-certificate        edit the closure date, amount and address                    signed in
 //   DELETE /:id/no-due-certificate        delete a wrong entry (?certificateNo=...)                    signed in
 //   GET    /:id/no-due-certificate/pdf    the certificate as a PDF                                     open
 //
-// Viewing and downloading stay open because a browser link cannot send a sign-in header.
+// Only downloading stays open: it's opened as a plain link/new tab, which cannot send a sign-in header.
 
 const certificateUrl = (recordType, recordId) => `${API}/${recordType.toLowerCase()}/${recordId}/no-due-certificate`;
 
@@ -28,7 +28,7 @@ export const openPdf = (url) => window.open(url, "_blank", "noopener,noreferrer"
 
 // The view of one record: its certificate (`current` is null when there is none) and the words and limits to use.
 export const loadCertificate = async (recordType, recordId) =>
-  (await axios.get(certificateUrl(recordType, recordId))).data;
+  (await axios.get(certificateUrl(recordType, recordId), signedIn())).data;
 
 // Resolves to { view, created }. `created` is false when the record already had a certificate: nothing changed.
 export async function issueCertificate(recordType, recordId, details) {

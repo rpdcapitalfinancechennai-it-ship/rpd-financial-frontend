@@ -114,7 +114,7 @@ describe("NoDueCertificateDialog: opening", () => {
     await open(withoutCertificate);
 
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(axios.get).toHaveBeenCalledWith(base);
+    expect(axios.get).toHaveBeenCalledWith(base, signedIn());
     expect(dialogTitle()).toBe("FD No Due Certificate");
     expect(heading()).toBe("Issue certificate");
     expect(text()).toContain("FD No FD-500 · Test Depositor");
@@ -143,7 +143,7 @@ describe("NoDueCertificateDialog: opening", () => {
   it("asks the loan address for a loan and uses the loan's own words", async () => {
     await open(loanWithoutCertificate, { recordType: "LOAN" });
 
-    expect(axios.get).toHaveBeenCalledWith(loanBase);
+    expect(axios.get).toHaveBeenCalledWith(loanBase, signedIn());
     expect(dialogTitle()).toBe("Loan No Due Certificate");
     expect(text()).toContain("Loan No L-77 · Test Borrower · Loan amount ₹2,50,000");
     expect(fieldByLabel("Settlement Date")).not.toBeNull();
@@ -430,7 +430,7 @@ describe("NoDueCertificateDialog: edit", () => {
     await open(withCertificate, { action: "edit" });
 
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(axios.get).toHaveBeenCalledWith(base);
+    expect(axios.get).toHaveBeenCalledWith(base, signedIn());
     expect(heading()).toBe("Edit certificate");
     expect(dateBox(withCertificate).value).toBe("2026-12-05");
     expect(amountBox(withCertificate).value).toBe("115000");
@@ -476,7 +476,7 @@ describe("NoDueCertificateDialog: edit", () => {
     const loanView = certificateView({ type: "LOAN", certificate: issuedCertificate("RPD/L/NDC/1002") });
     await open(loanView, { action: "edit", recordType: "LOAN" });
 
-    expect(axios.get).toHaveBeenCalledWith(loanBase);
+    expect(axios.get).toHaveBeenCalledWith(loanBase, signedIn());
     expect(dateBox(loanView).value).toBe("2026-12-05");
     expect(amountBox(loanView).value).toBe("115000");
     expect(dialog().querySelector('input[type="checkbox"]')).toBeNull();
@@ -623,7 +623,7 @@ describe("NoDueCertificateDialog: delete", () => {
     await open(withCertificate, { action: "delete" });
 
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(axios.get).toHaveBeenCalledWith(base);
+    expect(axios.get).toHaveBeenCalledWith(base, signedIn());
     expect(heading()).toBe("Delete this certificate?");
     expect(text()).toContain("Number RPD/FD/NDC/1005 will never be used again.");
 
